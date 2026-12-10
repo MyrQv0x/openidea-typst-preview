@@ -1,6 +1,6 @@
 id = "myrqv0x.typst-preview"
 name = "Typst Preview"
-version = "0.1.0"
+version = "0.1.1"
 description = "Shows the pages of a Typst document beside the editor, rendered by your installed typst, and refreshes them on save."
 authors = ["MyrQv0x"]
 license = "MIT"
