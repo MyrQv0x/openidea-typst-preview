@@ -1,0 +1,98 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Typst Preview</title>
+<style>
+  body { display: flex; flex-direction: column; height: 100vh; margin: 0; color: var(--openidea-fg); font: var(--openidea-font-size) var(--openidea-font-ui); }
+  header { padding: 4px 12px; border-bottom: 1px solid var(--openidea-border); }
+  header:empty { display: none; }
+  pre { margin: 4px 0; max-height: 40vh; overflow: auto; white-space: pre-wrap; font-family: var(--openidea-font-mono); }
+  .error { color: var(--openidea-danger); }
+  .warning { color: var(--openidea-warning); }
+  main { flex: 1; overflow: auto; padding: 12px; }
+  img { display: block; width: 100%; max-width: 900px; margin: 0 auto 12px; background: white; aspect-ratio: 210 / 297; }
+</style>
+<header role="status"></header>
+<main></main>
+<script>
+  const me = Math.random().toString(36).slice(2);
+  const header = document.querySelector("header");
+  const main = document.querySelector("main");
+  let shown = null;
+
+  const send = (message) => openidea.postMessage(JSON.stringify({ ...message, from: me }));
+  const render = () => send({ op: "render" });
+
+  // Only pages near the viewport are fetched: a long document is megabytes of SVG.
+  const near = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      if (!isIntersecting) continue;
+      near.unobserve(target);
+      send({ op: "page", key: shown.key, n: Number(target.dataset.page) });
+    }
+  // `main` is the root: in a sandboxed frame the implicit root ignores the margin.
+  }, { root: main, rootMargin: "100% 0px" });
+
+  function status(mainFile, text, kind) {
+    header.textContent = mainFile ? `Main file: ${mainFile}` : "";
+    if (!text) return;
+    const pre = document.createElement("pre");
+    pre.className = kind;
+    pre.textContent = text;
+    if (kind === "error") return header.append(pre);
+    // A missing font warns on every compile: keep warnings folded.
+    const details = document.createElement("details");
+    const summary = document.createElement("summary");
+    summary.textContent = "Warnings";
+    summary.className = kind;
+    details.append(summary, pre);
+    header.append(details);
+  }
+
+  function show(pages) {
+    while (main.children.length > pages) {
+      near.unobserve(main.lastElementChild);
+      main.lastElementChild.remove();
+    }
+    while (main.children.length < pages) {
+      const image = new Image();
+      image.dataset.page = main.children.length + 1;
+      image.alt = `Page ${image.dataset.page}`;
+      main.append(image);
+    }
+    // Observing again reports the visible pages again; the old pictures stay until the new ones arrive.
+    for (const image of main.children) {
+      near.unobserve(image);
+      near.observe(image);
+    }
+  }
+
+  let report;
+  main.addEventListener("scroll", () => {
+    clearTimeout(report);
+    report = setTimeout(() => {
+      if (shown) send({ op: "scroll", key: shown.key, at: main.scrollTop / main.scrollHeight });
+    }, 200);
+  });
+
+  openidea.onMessage((text) => {
+    const message = JSON.parse(text);
+    if (message.op === "changed") return render();
+    if (message.to !== me) return;
+    if (message.op === "error") {
+      status(shown?.main, message.message, "error");
+    } else if (message.op === "rendered") {
+      const opened = shown?.key !== message.key;
+      shown = message;
+      show(message.pages);
+      status(message.main, message.warnings, "warning");
+      if (opened) main.scrollTop = message.at * main.scrollHeight;
+    } else if (message.op === "page" && message.key === shown.key) {
+      const image = main.children[message.n - 1];
+      if (!image) return;
+      image.style.aspectRatio = "auto";
+      image.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(message.svg);
+    }
+  });
+
+  render();
+</script>

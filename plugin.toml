@@ -1,0 +1,43 @@
+id = "myrqv0x.typst-preview"
+name = "Typst Preview"
+version = "0.1.0"
+description = "Shows the pages of a Typst document beside the editor, rendered by your installed typst, and refreshes them on save."
+authors = ["MyrQv0x"]
+license = "MIT"
+categories = ["languages", "tools"]
+engines.openidea = "^1.3"
+wasm = "dist/plugin.wasm"
+activation = ["on-view:preview"]
+
+[capabilities]
+required = ["process:typst", "events"]
+
+[[contributes.customEditors]]
+id = "preview"
+title = "Typst Preview"
+patterns = ["*.typ"]
+priority = "default"
+layout = "split"
+web = "web/index.html"
+
+[[contributes.commands]]
+id = "set-main"
+title = "Typst Preview: Set as Main File"
+category = "Typst Preview"
+when = "editorLangId == typst"
+
+[[contributes.commands]]
+id = "clear-main"
+title = "Typst Preview: Clear Main File"
+category = "Typst Preview"
+when = "editorLangId == typst"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "set-main"
+when = "editorLangId == typst"
+
+[[contributes.menus]]
+menu = "editor.context"
+command = "clear-main"
+when = "editorLangId == typst"
